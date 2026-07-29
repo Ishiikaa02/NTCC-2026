@@ -1,0 +1,146 @@
+[
+  {
+    "id": "local-1",
+    "cwe": "CWE-119",
+    "label": 1,
+    "func": "void copy_name(char *input) {\n    char buffer[64];\n    strcpy(buffer, input);\n    printf(\"%s\\n\", buffer);\n}"
+  },
+  {
+    "id": "local-2",
+    "cwe": "CWE-119",
+    "label": 0,
+    "func": "void copy_name(const char *input) {\n    char buffer[64];\n    strncpy(buffer, input, sizeof(buffer) - 1);\n    buffer[sizeof(buffer) - 1] = '\\0';\n    printf(\"%s\\n\", buffer);\n}"
+  },
+  {
+    "id": "local-3",
+    "cwe": "CWE-119",
+    "label": 1,
+    "func": "int read_packet(int fd) {\n    char buf[128];\n    int n = recv(fd, buf, 512, 0);\n    process(buf, n);\n    return n;\n}"
+  },
+  {
+    "id": "local-4",
+    "cwe": "CWE-119",
+    "label": 1,
+    "func": "void set_label(struct item *it, char *src) {\n    memcpy(it->label, src, strlen(src));\n}"
+  },
+  {
+    "id": "local-5",
+    "cwe": "CWE-119",
+    "label": 0,
+    "func": "void set_label(struct item *it, const char *src) {\n    size_t n = strlen(src);\n    if (n >= sizeof(it->label)) n = sizeof(it->label) - 1;\n    memcpy(it->label, src, n);\n    it->label[n] = '\\0';\n}"
+  },
+  {
+    "id": "local-6",
+    "cwe": "CWE-125",
+    "label": 1,
+    "func": "int get_at(int *arr, int len, int idx) {\n    return arr[idx];\n}"
+  },
+  {
+    "id": "local-7",
+    "cwe": "CWE-125",
+    "label": 0,
+    "func": "int get_at(int *arr, int len, int idx) {\n    if (idx < 0 || idx >= len) return -1;\n    return arr[idx];\n}"
+  },
+  {
+    "id": "local-8",
+    "cwe": "CWE-125",
+    "label": 1,
+    "func": "char first_char(const char *s, int i) {\n    return s[i];\n}"
+  },
+  {
+    "id": "local-9",
+    "cwe": "CWE-125",
+    "label": 1,
+    "func": "int sum_window(int *data, int start) {\n    int total = 0;\n    for (int i = start; i <= start + 8; i++)\n        total += data[i];\n    return total;\n}"
+  },
+  {
+    "id": "local-10",
+    "cwe": "CWE-125",
+    "label": 0,
+    "func": "int sum_window(int *data, int len, int start) {\n    int total = 0;\n    for (int i = start; i < len && i <= start + 8; i++)\n        total += data[i];\n    return total;\n}"
+  },
+  {
+    "id": "local-11",
+    "cwe": "CWE-190",
+    "label": 1,
+    "func": "void *alloc_items(int count) {\n    int size = count * sizeof(struct rec);\n    return malloc(size);\n}"
+  },
+  {
+    "id": "local-12",
+    "cwe": "CWE-190",
+    "label": 1,
+    "func": "unsigned short total_len(unsigned short a, unsigned short b) {\n    unsigned short t = a + b;\n    return t;\n}"
+  },
+  {
+    "id": "local-13",
+    "cwe": "CWE-190",
+    "label": 0,
+    "func": "void *alloc_items(size_t count) {\n    if (count > SIZE_MAX / sizeof(struct rec)) return NULL;\n    return malloc(count * sizeof(struct rec));\n}"
+  },
+  {
+    "id": "local-14",
+    "cwe": "CWE-190",
+    "label": 1,
+    "func": "int next_index(int i) {\n    return i + 1 > INT_MAX ? 0 : i + 1;\n}"
+  },
+  {
+    "id": "local-15",
+    "cwe": "CWE-476",
+    "label": 1,
+    "func": "int get_len(struct node *n) {\n    return n->length;\n}"
+  },
+  {
+    "id": "local-16",
+    "cwe": "CWE-476",
+    "label": 0,
+    "func": "int get_len(struct node *n) {\n    if (n == NULL) return 0;\n    return n->length;\n}"
+  },
+  {
+    "id": "local-17",
+    "cwe": "CWE-476",
+    "label": 1,
+    "func": "void handle(config_t *cfg) {\n    char *name = lookup(cfg, \"name\");\n    printf(\"%s\", name);\n}"
+  },
+  {
+    "id": "local-18",
+    "cwe": "CWE-476",
+    "label": 1,
+    "func": "void init(struct dev *d) {\n    struct buf *b = alloc_buf();\n    b->size = 0;\n    d->buf = b;\n}"
+  },
+  {
+    "id": "local-19",
+    "cwe": "CWE-476",
+    "label": 0,
+    "func": "void handle(config_t *cfg) {\n    char *name = lookup(cfg, \"name\");\n    if (!name) return;\n    printf(\"%s\", name);\n}"
+  },
+  {
+    "id": "local-20",
+    "cwe": "CWE-416",
+    "label": 1,
+    "func": "void process(struct msg *m) {\n    free(m);\n    log_event(m->id);\n}"
+  },
+  {
+    "id": "local-21",
+    "cwe": "CWE-416",
+    "label": 1,
+    "func": "char *dup_and_use(char *p) {\n    free(p);\n    return strdup(p);\n}"
+  },
+  {
+    "id": "local-22",
+    "cwe": "CWE-416",
+    "label": 0,
+    "func": "void process(struct msg *m) {\n    int id = m->id;\n    free(m);\n    m = NULL;\n    log_event(id);\n}"
+  },
+  {
+    "id": "local-23",
+    "cwe": "CWE-416",
+    "label": 1,
+    "func": "void cleanup(list_t *l) {\n    node_t *cur = l->head;\n    while (cur) {\n        free(cur);\n        cur = cur->next;\n    }\n}"
+  },
+  {
+    "id": "local-24",
+    "cwe": "CWE-416",
+    "label": 0,
+    "func": "void cleanup(list_t *l) {\n    node_t *cur = l->head;\n    while (cur) {\n        node_t *next = cur->next;\n        free(cur);\n        cur = next;\n    }\n}"
+  }
+]

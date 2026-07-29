@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Vulnerability Detection — BigVul</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+         background:#0d1117; color:#e6edf3; line-height:1.5; }
+  header { padding:22px 28px; border-bottom:1px solid #21262d; background:#161b22; }
+  h1 { margin:0; font-size:19px; }
+  .sub { color:#8b949e; font-size:13px; margin-top:4px; }
+  .wrap { max-width:1100px; margin:0 auto; padding:24px 28px 60px; }
+  .bar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:20px; }
+  button { background:#238636; color:#fff; border:0; padding:9px 16px; border-radius:6px;
+           font-size:14px; cursor:pointer; font-weight:600; }
+  button:hover { background:#2ea043; }
+  button.sec { background:#21262d; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:22px; }
+  .card { background:#161b22; border:1px solid #21262d; border-radius:8px; padding:14px 16px; }
+  .card .n { font-size:26px; font-weight:700; }
+  .card .l { font-size:12px; color:#8b949e; text-transform:uppercase; letter-spacing:.4px; }
+  .f1 .n { color:#3fb950; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th,td { text-align:left; padding:9px 10px; border-bottom:1px solid #21262d; vertical-align:top; }
+  th { color:#8b949e; font-weight:600; position:sticky; top:0; background:#0d1117; }
+  code, pre { font-family: SFMono-Regular, Menlo, monospace; }
+  pre { margin:0; white-space:pre-wrap; font-size:12px; color:#c9d1d9; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:10px; font-size:11px; font-weight:600; }
+  .vuln { background:#3d1416; color:#ff7b72; }
+  .clean { background:#0f2417; color:#3fb950; }
+  .ok { color:#3fb950; } .bad { color:#ff7b72; }
+  .route { font-size:11px; color:#8b949e; }
+  details summary { cursor:pointer; color:#58a6ff; font-size:12px; }
+  .reason { margin:6px 0 0; padding-left:16px; color:#8b949e; font-size:12px; }
+  .src { font-size:12px; color:#8b949e; margin-bottom:16px; }
+  textarea { width:100%; height:120px; background:#0d1117; color:#e6edf3; border:1px solid #30363d;
+             border-radius:6px; padding:10px; font-family:SFMono-Regular,Menlo,monospace; font-size:12px; }
+  .try { background:#161b22; border:1px solid #21262d; border-radius:8px; padding:16px; margin-bottom:24px; }
+  .result-line { margin-top:10px; font-size:13px; }
+  .muted { color:#8b949e; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Automated Software Vulnerability Detection using LLMs</h1>
+  <div class="sub">Hybrid CWE-routing framework (CodeBERT + GPT chain-of-thought) reproduced from the NTCC report — live on the BigVul benchmark</div>
+</header>
+<div class="wrap">
+
+  <div class="bar">
+    <button onclick="run(false)">▶ Run detection (curated BigVul set)</button>
+    <button class="sec" onclick="run(true)">⭳ Load live BigVul (Hugging Face)</button>
+    <span id="status" class="muted"></span>
+  </div>
+  <div id="src" class="src"></div>
+
+  <div class="cards" id="cards"></div>
+
+  <div class="try">
+    <div style="font-weight:600; margin-bottom:8px;">Try your own C/C++ function</div>
+    <textarea id="snippet">void copy_name(char *input) {
+    char buffer[64];
+    strcpy(buffer, input);
+}</textarea>
+    <div style="margin-top:10px;"><button class="sec" onclick="classify()">Analyze snippet</button></div>
+    <div id="adhoc"></div>
+  </div>
+
+  <table id="tbl" style="display:none">
+    <thead><tr>
+      <th>#</th><th>Code</th><th>Predicted CWE / Route</th>
+      <th>True</th><th>Pred</th><th>✓</th>
+    </tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+
+<script>
+const cweName = {"CWE-119":"Buffer Overflow","CWE-125":"OOB Read","CWE-190":"Integer Overflow","CWE-476":"NULL Ptr Deref","CWE-416":"Use After Free"};
+function esc(s){return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function labelTag(v){return v===1?'<span class="tag vuln">VULNERABLE</span>':'<span class="tag clean">CLEAN</span>';}
+
+async function run(live){
+  const st=document.getElementById('status');
+  st.textContent = live ? 'fetching live BigVul from Hugging Face…' : 'analyzing…';
+  const r=await fetch('/api/analyze'+(live?'?live=1':'')); const d=await r.json();
+  st.textContent='';
+  document.getElementById('src').innerHTML='Data source: <b>'+esc(d.source)+'</b> — '+d.metrics.n+' functions analyzed';
+  const m=d.metrics;
+  document.getElementById('cards').innerHTML=`
+    <div class="card f1"><div class="n">${m.f1}</div><div class="l">F1-Score</div></div>
+    <div class="card"><div class="n">${m.precision}</div><div class="l">Precision</div></div>
+    <div class="card"><div class="n">${m.recall}</div><div class="l">Recall</div></div>
+    <div class="card"><div class="n">${m.accuracy}</div><div class="l">Accuracy</div></div>
+    <div class="card"><div class="n">${m.router_accuracy}</div><div class="l">Router Acc</div></div>
+    <div class="card"><div class="n">${m.tp}/${m.fp}/${m.tn}/${m.fn}</div><div class="l">TP/FP/TN/FN</div></div>`;
+  const rows=d.results.map((x,i)=>`
+    <tr>
+      <td>${i+1}</td>
+      <td style="max-width:420px"><pre>${esc(x.func)}</pre>
+        <details><summary>reasoning (${esc(x.routed_to)})</summary>
+        <ul class="reason">${x.reasoning.map(r=>'<li>'+esc(r)+'</li>').join('')}</ul></details></td>
+      <td><b>${x.pred_cwe}</b> <span class="route">${cweName[x.pred_cwe]||''}</span><br>
+          <span class="route">→ ${esc(x.routed_to)} · conf ${x.router_confidence}</span></td>
+      <td>${labelTag(x.true_label)}</td>
+      <td>${labelTag(x.pred_label)}</td>
+      <td class="${x.correct?'ok':'bad'}">${x.correct?'✓':'✗'}</td>
+    </tr>`).join('');
+  document.getElementById('rows').innerHTML=rows;
+  document.getElementById('tbl').style.display='table';
+}
+
+async function classify(){
+  const code=document.getElementById('snippet').value;
+  const r=await fetch('/api/classify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})});
+  const x=await r.json();
+  document.getElementById('adhoc').innerHTML=`
+    <div class="result-line">Verdict: ${labelTag(x.pred_label)}
+      &nbsp; Predicted CWE: <b>${x.pred_cwe}</b> (${cweName[x.pred_cwe]||''})
+      &nbsp; Routed to: <b>${esc(x.routed_to)}</b> · conf ${x.router_confidence}</div>
+    <ul class="reason">${x.reasoning.map(r=>'<li>'+esc(r)+'</li>').join('')}</ul>`;
+}
+
+run(false);
+</script>
+</body>
+</html>
